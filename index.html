@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Sukoon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#121212;--card:#1e1e1e;--text:#fff;--muted:#b3b3b3;--accent:#ff3d68;--track:#3a3a3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;padding-bottom:150px}
+main{max-width:520px;margin:0 auto;padding:20px 16px}
+h1{font-size:24px;margin:0 0 14px}
+#q{width:100%;padding:12px 16px;border-radius:24px;border:0;background:var(--card);color:var(--text);font-size:16px}
+.tags{display:flex;gap:8px;overflow-x:auto;margin:12px 0}
+.tags button{border:0;background:var(--card);color:var(--text);padding:8px 14px;border-radius:16px;font-size:14px;white-space:nowrap}
+.tags button.on{background:var(--accent)}
+.row{display:flex;gap:12px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+.row:hover,.row.on{background:var(--card)}
+.row img{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--track)}
+.row b{display:block;font-size:15px}
+.row span{font-size:13px;color:var(--muted)}
+.row.on b{color:var(--accent)}
+#msg{color:var(--muted);text-align:center;padding:20px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--track)}
+#bar .in{max-width:520px;margin:0 auto}
+#np{font-size:14px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#seek{width:100%;accent-color:var(--accent)}
+.ctrl{display:flex;justify-content:center;gap:18px;align-items:center}
+.ctrl button{border:0;background:none;color:var(--text);font-size:24px}
+.ctrl #play{width:48px;height:48px;border-radius:50%;background:var(--text);color:var(--bg);font-size:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🌙 Sukoon</h1>
+  <input id="q" type="search" placeholder="Gaana ya artist search karo...">
+  <div class="tags" id="tags"></div>
+  <div id="list"></div>
+  <div id="msg"></div>
+</main>
+<div id="bar"><div class="in">
+  <div id="np">Koi gaana select karo</div>
+  <input id="seek" type="range" min="0" max="100" value="0">
+  <div class="ctrl">
+    <button id="prev">⏮</button><button id="play">▶</button><button id="next">⏭</button>
+  </div>
+</div></div>
+<audio id="au"></audio>
+<script>
+// 👇 Yahan apna Jamendo Client ID daalo
+var CLIENT_ID = "a7a8e5a8";
+
+var TAGS = ["lofi","chillout","ambient","pop","rock","jazz"];
+var songs = [], cur = -1;
+var $ = function(i){return document.getElementById(i)};
+var au = $("au");
+
+function load(params){
+  $("msg").textContent = "Gaane aa rahe hain...";
+  var url = "https://api.jamendo.com/v3.0/tracks/?client_id=" + CLIENT_ID +
+    "&format=json&limit=25&audioformat=mp32&order=popularity_week&" + params;
+  fetch(url).then(function(r){return r.json()}).then(function(d){
+    songs = d.results || [];
+    $("msg").textContent = songs.length ? "" : "Kuch nahi mila. Client ID check karo ya dusra search try karo.";
+    render();
+  }).catch(function(){ $("msg").textContent = "Internet ya Client ID mein problem hai."; });
+}
+
+function render(){
+  $("list").innerHTML = "";
+  songs.forEach(function(s,i){
+    var d = document.createElement("div");
+    d.className = "row" + (i===cur ? " on" : "");
+    d.innerHTML = '<img src="'+s.image+'" alt=""><div><b></b><span></span></div>';
+    d.querySelector("b").textContent = s.name;
+    d.querySelector("span").textContent = s.artist_name;
+    d.onclick = function(){ play(i) };
+    $("list").appendChild(d);
+  });
+}
+
+function play(i){
+  if(!songs.length) return;
+  cur = (i + songs.length) % songs.length;
+  au.src = songs[cur].audio;
+  au.play();
+  $("np").textContent = songs[cur].name + " - " + songs[cur].artist_name;
+  render();
+}
+
+$("play").onclick = function(){
+  if(cur < 0) return play(0);
+  au.paused ? au.play() : au.pause();
+};
+$("next").onclick = function(){ play(cur+1) };
+$("prev").onclick = function(){ play(cur-1) };
+au.onplay = function(){ $("play").textContent = "⏸" };
+au.onpause = function(){ $("play").textContent = "▶" };
+au.onended = function(){ play(cur+1) };
+au.ontimeupdate = function(){ if(au.duration) $("seek").value = au.currentTime / au.duration * 100 };
+$("seek").oninput = function(){ if(au.duration) au.currentTime = this.value / 100 * au.duration };
+
+TAGS.forEach(function(t,i){
+  var b = document.createElement("button");
+  b.textContent = t;
+  b.onclick = function(){
+    document.querySelectorAll(".tags button").forEach(function(x){x.className=""});
+    b.className = "on"; $("q").value = "";
+    load("tags=" + t);
+  };
+  $("tags").appendChild(b);
+  if(i===0){ b.className = "on"; }
+});
+
+var timer;
+$("q").oninput = function(){
+  clearTimeout(timer);
+  var v = this.value.trim();
+  timer = setTimeout(function(){ if(v) load("search=" + encodeURIComponent(v)) }, 500);
+};
+
+load("tags=lofi");
+</script>
+</body>
+</html>
